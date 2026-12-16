@@ -11,20 +11,24 @@ test('opening date includes pre-midnight reminder window only for early opening'
 
 import {validateOpeningLoad} from '../src/lib/openingInventory.js';
 const types=[{key:'veg'},{key:'paneer'},{key:'corn'}];
-const stock={veg:{freezer:500},paneer:{freezer:300},corn:{freezer:40}};
 test('opening review requires explicit counts for all categories',()=>{
- const r=validateOpeningLoad(types,{veg:'100'},stock);
+ const r=validateOpeningLoad(types,{veg:'100'});
  assert.ok(r.errors.paneer);assert.ok(r.errors.corn);
 });
 test('opening review preserves category quantities and explicit zero',()=>{
- const r=validateOpeningLoad(types,{veg:'100',paneer:'50',corn:'0'},stock);
+ const r=validateOpeningLoad(types,{veg:'100',paneer:'50',corn:'0'});
  assert.equal(r.error,'');assert.equal(r.total,150);assert.deepEqual(r.values,{veg:100,paneer:50});
 });
-test('opening review rejects overdraft, fractions, negative and excessive counts',()=>{
- for(const n of ['501','-1','0.5','100001','NaN','Infinity'])assert.ok(validateOpeningLoad(types,{veg:n,paneer:'0',corn:'0'},stock).errors.veg,n);
+test('opening review rejects fractions, negative and excessive counts',()=>{
+ for(const n of ['-1','0.5','100001','NaN','Infinity'])assert.ok(validateOpeningLoad(types,{veg:n,paneer:'0',corn:'0'}).errors.veg,n);
 });
-test('empty loads and unavailable stock cannot be confirmed',()=>{
- assert.ok(validateOpeningLoad(types,{veg:'0',paneer:'0',corn:'0'},stock).error);
- assert.ok(validateOpeningLoad(types,{veg:'1',paneer:'0',corn:'0'},{}).errors.veg);
- assert.ok(validateOpeningLoad([],{},stock).error);
+test('carried counts are no longer capped by a freezer balance',()=>{
+ // Raw stock is assumed always available: a count above any previous freezer
+ // figure is valid, and no stock blob is needed to confirm a load.
+ assert.equal(validateOpeningLoad(types,{veg:'501',paneer:'0',corn:'0'}).error,'');
+ assert.equal(validateOpeningLoad(types,{veg:'1',paneer:'0',corn:'0'}).errors.veg,undefined);
+});
+test('empty loads and missing categories cannot be confirmed',()=>{
+ assert.ok(validateOpeningLoad(types,{veg:'0',paneer:'0',corn:'0'}).error);
+ assert.ok(validateOpeningLoad([],{}).error);
 });

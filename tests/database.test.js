@@ -135,36 +135,35 @@ test('staff attendance rejects invalid dates, durations and employment ranges',a
  await assert.rejects(saveStaff('onboardingDate','2026-10-20','2026-10-01'),/after an existing/);
 });
 
-test('opening load is scoped, atomic, idempotent and cannot overdraft freezer', async () => {
+test('opening load is scoped, atomic, idempotent and no longer draws on a freezer balance', async () => {
   await sql("delete from opening_loads where cart_id in ('test-a','test-b'); update carts set open_time='16:00' where id='test-a'; update inventory set data=jsonb_set(data,'{test-a,veg}','{\"freezer\":100,\"cart\":0}') where id=1");
   await request("select app_assign_opening_manager('test-a',101,coalesce((select revision from cart_opening_managers where cart_id='test-a'),0))",owner);
   const id=crypto.randomUUID();
   const load=(qty,token=staff,operation=id)=>request(`select app_load_opening_inventory('test-a',(now() at time zone 'Asia/Kolkata')::date,'${operation}',${quote(qty)})`,token);
   await assert.rejects(load({veg:20},other),/Not authorised/);
   await assert.rejects(load({veg:20},null),/Not authorised/);
-  await assert.rejects(load({veg:101}),/Not enough freezer stock/);
   await assert.rejects(load({veg:0.5}),/whole-piece/);
   assert.equal(await request('select count(*) from opening_loads',staff),'0');
   const saved=JSON.parse(await load({veg:40}));assert.equal(saved.status,'ok');
   assert.equal(JSON.parse(await load({veg:40})).status,'ok');
   assert.equal(JSON.parse(await load({veg:50},staff,crypto.randomUUID())).status,'conflict');
-  const inv=JSON.parse(await request('select app_inventory()',staff));assert.deepEqual(inv['test-a'].veg,{freezer:60,cart:40});
+  const inv=JSON.parse(await request('select app_inventory()',staff));assert.deepEqual(inv['test-a'].veg,{freezer:100,cart:40});
   assert.equal(await request('select count(*) from opening_loads',other),'0');
   await assert.rejects(request("delete from opening_loads",staff),/permission denied/);
 });
 
-test('concurrent opening submissions transfer once and failed batches leave no partial logs', async () => {
-  await sql("delete from opening_loads where cart_id='test-a'; delete from cart_loadings where cart_id='test-a' and note='Opening stock transfer'; update inventory set data=jsonb_set(data,'{test-a,veg}','{\"freezer\":100,\"cart\":0}') where id=1");
+test('concurrent opening submissions record once and failed batches leave no partial logs', async () => {
+  await sql("delete from opening_loads where cart_id='test-a'; delete from cart_loadings where cart_id='test-a' and note='Opening load'; update inventory set data=jsonb_set(data,'{test-a,veg}','{\"freezer\":100,\"cart\":0}') where id=1");
   const load=qty=>request(`select app_load_opening_inventory('test-a',(now() at time zone 'Asia/Kolkata')::date,'${crypto.randomUUID()}',${quote(qty)})`,staff).then(JSON.parse);
   await assert.rejects(load({veg:10,zz_unknown:1}),/Unknown stock item/);
-  assert.equal(await request("select count(*) from cart_loadings where note='Opening stock transfer'",staff),'0');
+  assert.equal(await request("select count(*) from cart_loadings where note='Opening load'",staff),'0');
   const results=await Promise.all([load({veg:10}),load({veg:20})]);
   assert.equal(results.filter(r=>r.status==='ok').length,1);
   assert.equal(results.filter(r=>r.status==='conflict').length,1);
   const qty=results.find(r=>r.status==='ok').record.quantities.veg;
   const inv=JSON.parse(await request('select app_inventory()',staff));
-  assert.deepEqual(inv['test-a'].veg,{freezer:100-qty,cart:qty});
-  assert.equal(await request("select count(*) from cart_loadings where note='Opening stock transfer'",staff),'1');
+  assert.deepEqual(inv['test-a'].veg,{freezer:100,cart:qty});
+  assert.equal(await request("select count(*) from cart_loadings where note='Opening load'",staff),'1');
 });
 
 test('day-close serializer flags save and retry without duplicate reports', async () => {
@@ -458,7 +457,7 @@ test('opening load rolls first, never carries leftovers, deduplicates phones and
  const d=await sql("select app_private.stock_business_date('test-a')"),id=crypto.randomUUID();
  const load=()=>request(`select app_load_opening_inventory('test-a','${d}','${id}','{"veg":40}')`,staff);
  const loads=await Promise.all([load(),load()]);assert(loads.every(r=>JSON.parse(r).status==='ok'));
- const inv=JSON.parse(await request('select app_inventory()',owner))['test-a'];assert.equal(inv.veg.cart,40);assert.equal(inv.veg.freezer,460);assert.equal(inv.paneer.cart,0);
+ const inv=JSON.parse(await request('select app_inventory()',owner))['test-a'];assert.equal(inv.veg.cart,40);assert.equal(inv.veg.freezer,500);assert.equal(inv.paneer.cart,0);
  const status=JSON.parse(await request("select app_opening_status('test-a',null)",staff));assert.equal(status.isManager,true);assert.equal(status.businessDate,d);assert.equal(status.record.quantities.veg,40);
  assert.equal(JSON.parse(await request(`select app_load_opening_inventory('test-a','${d}','${crypto.randomUUID()}','{"veg":50}')`,staff)).status,'conflict');
  assert.equal(JSON.parse(await request('select app_inventory()',staff))['test-a'].veg.cart,40);
