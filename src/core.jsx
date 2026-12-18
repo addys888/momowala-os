@@ -175,7 +175,7 @@ const PAY_BADGE = {
 // Each cart owns its menu. Momo Wala is seeded from the constants above;
 // carts onboarded later start empty and are filled via the menu editor
 // (manually or by AI photo extraction).
-// stockTypes: the freezer item types this cart tracks (configurable per cart).
+// stockTypes: the stock item types this cart carries (configurable per cart).
 
 const MOMO_STOCK_TYPES = [
   { key: 'veg', label: 'Veg Momo' },
@@ -194,7 +194,7 @@ const menuFor = (state, cartId) => state.menus?.[cartId] || EMPTY_MENU;
 const stockTypesFor = (state, cartId) => menuFor(state, cartId).stockTypes || [];
 
 // Per-cart stock behaviour, chosen at onboarding (stored in the menus blob):
-//   'momo'   — staged pieces (freezer → cart loading) + plate/glass theft audit.
+//   'momo'   — pieces counted on the cart (opening load → closing count) + plate/glass theft audit.
 //   'simple' — generic consumables only (name / unit / stock), no plate audit.
 // Momowala (and anything set before this existed) defaults to 'momo'; every new
 // cart defaults to 'simple' so a dosa/chaat cart never inherits the momo flow.

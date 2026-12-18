@@ -262,7 +262,7 @@ function StaffApp({ state, updateState, onExit, cartId, staffName }) {
             staff phone without it stays silent for customer orders. */}
         <OrderAlertsPrompt cartId={cartId} role="staff" />
         <ClosingWorkflow key={`closing-${cartId}`} cartId={cartId} />
-        <OpeningInventory staffFlow showDetails={tab==='stock'} key={cartId} onManager={setIsManager} cartId={cartId} cart={cartInfo} stockTypes={menu.stockTypes || []} inventory={inv || {}} />
+        <OpeningInventory staffFlow showDetails={tab==='stock'} key={cartId} onManager={setIsManager} cartId={cartId} cart={cartInfo} stockTypes={menu.stockTypes || []} />
         {( __ANDROID_APP__ || tab === 'order') && <RemindersButton cartId={cartId} role="staff" />}
         {tab === 'order' && isManager && <PrepChecklist key={`packing-${cartId}`} state={state} cartId={cartId} readOnly />}
         {tab === 'order' && <div style={{display:'flex', gap:8, marginBottom:16}}>{isManager && <button className="quiet-button" onClick={()=>setTab('meals')}>Log staff meal</button>}<button className="quiet-button" onClick={()=>setTab('kitchen')}>Kitchen queue</button><button className="quiet-button" onClick={()=>setTab('shift')}>My shift</button></div>}

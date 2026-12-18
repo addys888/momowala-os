@@ -114,7 +114,7 @@ function Reconciliation({ state, updateState, cartId, inv, stockTypes = [], init
       ...(unrecorded && { unrecorded: true }),
     };
     if (isCurrentDay) {
-      // Return counted leftover momos to the freezer and empty the cart.
+      // Record the counted leftovers as the day’s return and empty the cart.
       const newInv = { ...inv }; const ops = {};
       stockRows.forEach(r => { const actual = parseInt(r.val) || 0; if (newInv[r.key]) { newInv[r.key] = { freezer: (newInv[r.key].freezer || 0) + actual, cart: 0 }; ops[r.key] = { df: actual, cset: 0 }; } });
       (await updateState({ inventory: { ...state.inventory, [cartId]: newInv }, dayCloseLogs: [...state.dayCloseLogs, dayClose] }, Object.keys(ops).length ? [{ kind: 'inventory', payload: { cartId, ops, expected: inv } }] : []));
@@ -284,7 +284,7 @@ function Reconciliation({ state, updateState, cartId, inv, stockTypes = [], init
       {/* Close day button */}
       {isCurrentDay && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', background: '#FFF7E0', border: `1px solid #FFE08A`, borderRadius: 10, padding: '10px 12px', marginTop: 16, fontSize: 12.5, color: '#8A6D00' }}>
-          <span>❄️</span><span>On closing, the leftover pieces you counted go <strong>back into the freezer</strong> and the cart is emptied for tomorrow.</span>
+          <span>❄️</span><span>On closing, the leftover pieces you counted are recorded as today’s <strong>return</strong> and the cart is emptied for tomorrow.</span>
         </div>
       )}
       <button onClick={closeDay} disabled={!canClose}
