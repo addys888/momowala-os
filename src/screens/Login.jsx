@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authLogin, authSetPassword, authAdminRecover } from '../lib/store';
-import { brand, colors } from '../core';
+import { brand, colors, PLATFORM_ADMIN_MOBILE } from '../core';
 import { LoginFields, LoginShell } from '../components/shared';
 import { useStore } from '../store';
 
@@ -72,7 +72,13 @@ function AdminLogin() {
   const [recover, setRecover] = useState(false); // forgot-password recovery flow
   const [code, setCode] = useState('');
 
-  const adminMobile = state.platform.adminMobile;
+  // The app boots with an empty server state, and server data cannot load
+  // before sign-in, so state.platform is {} on this screen. Falling back to the
+  // build-time constant keeps p_mobile defined: an undefined argument is
+  // dropped by JSON.stringify, PostgREST then cannot resolve app_login's
+  // three-argument signature, and the failure surfaces as "Login is
+  // unavailable" rather than a wrong password.
+  const adminMobile = state.platform.adminMobile || PLATFORM_ADMIN_MOBILE;
 
   const submitRecover = async () => {
     setError('');

@@ -208,13 +208,14 @@ export async function pushMenus() { await outbox.flush(); return { error: null }
 export async function nextOrderToken() { return null; }
 const CART_COLS = 'id,name,tagline,cuisine,location,timing,emoji,accent,logo,phone,instagram,upi_id,upi_qr,open_time,close_time,closed_manually,default_prep_mins,owner_name,owner_mobile,active,created_at';
 const STAFF_COLS = 'id,cart_id,name,mobile,active,is_manager,updated_at';
+import { rpcArgs } from './rpcArgs';
 
 // ─── AUTH (SECURITY DEFINER RPCs — hashes never reach the browser) ───
 // Shared caller: returns the function's JSON, or { status: 'rpc_missing' } when
 // the RPC is unavailable (PostgREST 404/PGRST202); login fails closed.
 async function callRpc(fn, args) {
   if (!supabase) return { status: 'rpc_missing' };
-  const { data, error } = await supabase.rpc(fn, args);
+  const { data, error } = await supabase.rpc(fn, rpcArgs(args));
   if (error) {
     const missing = error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '');
     return { status: missing ? 'rpc_missing' : 'error', message: error.message };
