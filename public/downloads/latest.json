@@ -1,8 +1,8 @@
 {
-  "versionCode": 28,
-  "versionName": "1.8.5",
-  "path": "/downloads/cartlyft-1.8.5.apk",
-  "bytes": 4273555,
-  "sha256": "cec66e9d0c045725c39a6359c189ee74636408e7fb35c08f72198d7309342425",
-  "notes": "Simpler daily stock: record what the cart carries at opening with no freezer stage, count what returns at closing, and see loading, return and sales for any date in the new owner Daily tracker report."
+  "versionCode": 29,
+  "versionName": "1.8.6",
+  "path": "/downloads/cartlyft-1.8.6.apk",
+  "bytes": 4384115,
+  "sha256": "89d934a7698df5e4e8280cb80096adbc46956e6051fdf7cdc1c1f3ef9968e2a7",
+  "notes": "Fixes sign-in on 1.8.5. Simpler daily stock: record what the cart carries at opening with no freezer stage, count what returns at closing, and see loading, return and sales for any date in the new owner Daily tracker report."
 }
