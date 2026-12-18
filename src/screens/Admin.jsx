@@ -220,7 +220,7 @@ function AddCartModal({ onAdd, onClose }) {
         <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
           {[
             { v: 'simple', t: 'Simple', d: 'Consumables by unit (kg, litre, pcs). Fits dosa, chaat, rolls, most carts.' },
-            { v: 'momo', t: 'Staged + plates', d: 'Freezer → cart loading in pieces + plate/glass theft audit. For momo-style carts.' },
+            { v: 'momo', t: 'Staged + plates', d: 'Opening load and closing count in pieces + plate/glass theft audit. For momo-style carts.' },
           ].map(o => (
             <button key={o.v} type="button" onClick={() => setF(p => ({ ...p, stockMode: o.v }))}
               style={{ flex: 1, textAlign: 'left', padding: '10px 12px', borderRadius: 10, cursor: 'pointer',

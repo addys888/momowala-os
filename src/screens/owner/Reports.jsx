@@ -1,4 +1,5 @@
 import { DailyProfit } from '../../components/DailyProfit';
+import { DailyTrackerReport } from '../../components/DailyTrackerReport';
 import { recordedAverageOrder } from '../../lib/reportMetrics';
 import { useState } from 'react';
 import { TrendingUp, Plus, Check, Clock, IndianRupee, Trash2, Edit3, ChevronDown, ChevronRight } from 'lucide-react';
@@ -313,12 +314,13 @@ function Reports({ state, updateState, cartId, initialView='revenue' }) {
       <SectionHeader title="Reports" subtitle="Performance & financial records" />
 
       {/* Earnings | Expenses sub-tabs */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-        {[['revenue', 'Overview'], ['expense', 'Expenses'], ['profit','Daily profit']].map(([k, lab]) => (
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+        {[['revenue', 'Overview'], ['tracker', 'Daily tracker'], ['expense', 'Expenses'], ['profit','Daily profit']].map(([k, lab]) => (
           <button key={k} onClick={() => setView(k)} style={{ flex: 1, padding: '11px 0', background: view === k ? colors.ink : '#fff', color: view === k ? colors.primary : colors.ink, border: `1px solid ${view === k ? colors.ink : colors.border}`, borderRadius: 12, fontSize: 14, fontWeight: 650, cursor: 'pointer' }}>{lab}</button>
         ))}
       </div>
 
+      {view === 'tracker' && <DailyTrackerReport key={cartId} cartId={cartId} state={state} />}
       {view === 'profit' && <DailyProfit key={cartId} cartId={cartId} stockTypes={menu.stockTypes||[]} />}
       {view === 'revenue' && (<>
       {/* Period toggle */}

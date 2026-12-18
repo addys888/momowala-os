@@ -1374,7 +1374,7 @@ grant execute on function public.app_assign_opening_manager(text,bigint,bigint),
 
 create or replace function public.app_load_opening_inventory(p_cart_id text,p_date date,p_operation_id uuid,p_quantities jsonb)
 returns jsonb language plpgsql security definer set search_path=public,app_private as $$
-declare s app_sessions:=app_private.session(); existing opening_loads; blob jsonb; ci jsonb; k text; qty jsonb; n numeric; f numeric; c numeric; today date:=(now() at time zone 'Asia/Kolkata')::date; tomorrow_open timestamp; expected_date date;
+declare s app_sessions:=app_private.session(); existing opening_loads; blob jsonb; ci jsonb; k text; qty jsonb; n numeric; f numeric; today date:=(now() at time zone 'Asia/Kolkata')::date; tomorrow_open timestamp; expected_date date;
 begin
  if not app_private.allowed(p_cart_id,array['staff']) then raise exception 'Not authorised: only the assigned manager can load opening stock' using errcode='42501'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_cart_id,17));
@@ -1399,10 +1399,10 @@ begin
   if not ci ? k or k='consumables' or jsonb_typeof(qty)<>'number' then raise exception 'Unknown stock item or invalid quantity'; end if;
   n:=(qty#>>'{}')::numeric;
   if n<=0 or n<>trunc(n) or n>100000 then raise exception 'Use positive whole-piece quantities'; end if;
-  f:=coalesce((ci->k->>'freezer')::numeric,0); c:=coalesce((ci->k->>'cart')::numeric,0);
-  if n>f then raise exception 'Not enough freezer stock for %',k; end if;
-  ci:=jsonb_set(ci,array[k],jsonb_build_object('freezer',f-n,'cart',c+n));
-  insert into cart_loadings(id,cart_id,date,time,type,item,qty,note) values(nextval('app_private.opening_log_id'),p_cart_id,p_date,to_char(now() at time zone 'Asia/Kolkata','HH24:MI'),'CART_LOAD',k,n::integer,'Opening stock transfer');
+  -- The carried count becomes the cart balance for the day. No freezer draw.
+  f:=coalesce((ci->k->>'freezer')::numeric,0);
+  ci:=jsonb_set(ci,array[k],jsonb_build_object('freezer',f,'cart',n));
+  insert into cart_loadings(id,cart_id,date,time,type,item,qty,note) values(nextval('app_private.opening_log_id'),p_cart_id,p_date,to_char(now() at time zone 'Asia/Kolkata','HH24:MI'),'CART_LOAD',k,n::integer,'Opening load');
  end loop;
  update inventory set data=jsonb_set(blob,array[p_cart_id],ci,true),updated_at=now() where id=1;
  insert into opening_loads(cart_id,business_date,operation_id,quantities,actor_role,actor_name)
