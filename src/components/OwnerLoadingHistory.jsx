@@ -24,7 +24,10 @@ export function OwnerLoadingHistory({cartId,stockTypes=[]}) {
  },[cartId,date,retry]);
  const current=data?.cartId===cartId&&data?.date===date?data:null;
  const opening=current?.opening;
- const refills=(current?.transfers||[]).filter(row=>row.note!=='Opening stock transfer');
+ // The opening row's note has been 'Opening load' since the freezer stage was
+ // removed, and 'Opening stock transfer' before that. Match the prefix so both
+ // are excluded: anything else on a CART_LOAD row is a mid-service refill.
+ const refills=(current?.transfers||[]).filter(row=>!/^Opening /.test(row.note||''));
  const keys=[...new Set([...stockTypes.map(t=>t.key),...Object.keys(opening?.quantities||{}),...refills.map(r=>r.item)])];
  const today=localDate();const yesterday=localDate(new Date(Date.now()-86400000));
  return <section className="partner-card" aria-label="Daily loading history">

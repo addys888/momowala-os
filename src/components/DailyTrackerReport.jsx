@@ -18,6 +18,7 @@ const r0 = (v) => Math.round(v).toLocaleString('en-IN');
 export function DailyTrackerReport({ cartId, state }) {
   const menu = useMemo(() => menuFor({ menus: state.menus }, cartId), [state.menus, cartId]);
   const stockTypes = useMemo(() => menu.stockTypes || [], [menu]);
+  const [refills, setRefills] = useState([]);
   const [loads, setLoads] = useState([]);
   const [reports, setReports] = useState([]);
   const [date, setDate] = useState(localDate());
@@ -28,14 +29,19 @@ export function DailyTrackerReport({ cartId, state }) {
     const since = shiftDay(localDate(), -60);
     (async () => {
       try {
-        const [l, c] = await Promise.all([
+        const [l, c, t] = await Promise.all([
           supabase.from('opening_loads').select('business_date,quantities,actor_name')
             .eq('cart_id', cartId).gte('business_date', since).order('business_date', { ascending: false }),
           supabase.rpc('app_closing_status', { p_cart_id: cartId }),
+          // Mid-service refills are CART_LOAD rows too. Without them the day's
+          // loaded total is short, and sold = loaded - returned understates sales.
+          supabase.from('cart_loadings').select('date,item,qty,note')
+            .eq('cart_id', cartId).eq('type', 'CART_LOAD').gte('date', since),
         ]);
         if (!alive) return;
         setLoads(l.data || []);
         setReports(c.data?.reports || []);
+        setRefills((t.data || []).filter((row) => !/^Opening /.test(row.note || '')));
         setStatus(l.error ? 'error' : 'ready');
       } catch { if (alive) setStatus('error'); }
     })();
@@ -45,12 +51,19 @@ export function DailyTrackerReport({ cartId, state }) {
   const byDate = useMemo(() => {
     const m = new Map();
     for (const l of loads) m.set(l.business_date, { ...(m.get(l.business_date) || {}), loading: l.quantities || {}, actor: l.actor_name });
+    for (const r of refills) {
+      if (!r?.date || !r.item) continue;
+      const day = m.get(r.date) || {};
+      const loading = { ...(day.loading || {}) };
+      loading[r.item] = Number(loading[r.item] || 0) + Number(r.qty || 0);
+      m.set(r.date, { ...day, loading, refilled: Number(day.refilled || 0) + Number(r.qty || 0) });
+    }
     for (const r of reports) {
       if (!r?.business_date) continue;
       m.set(r.business_date, { ...(m.get(r.business_date) || {}), returns: r.quantities || {}, cash: r.cash_count, submitted: !!r.submitted_at });
     }
     return m;
-  }, [loads, reports]);
+  }, [loads, reports, refills]);
 
   const ordersFor = useMemo(() => {
     const m = new Map();
@@ -102,6 +115,7 @@ export function DailyTrackerReport({ cartId, state }) {
           {dates.map((d) => <option key={d} value={d}>{istDateLabel(new Date(`${d}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short' })}</option>)}
         </select>
         {day?.actor && <span style={{ fontSize: 12, color: colors.muted }}>Loaded by {day.actor}</span>}
+        {day?.refilled > 0 && <span style={{ fontSize: 12, color: colors.muted }}>· includes {day.refilled} pcs refilled mid-service</span>}
       </div>
 
       {!day?.returns && (

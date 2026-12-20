@@ -1983,8 +1983,7 @@ begin
  ci:=blob->p_cart_id;
  if ci is null or not ci ? p_category or p_category='consumables' then raise exception 'Stock category is unavailable'; end if;
  f:=coalesce((ci->p_category->>'freezer')::numeric,0);c:=coalesce((ci->p_category->>'cart')::numeric,0);
- if p_quantity>f then raise exception 'Not enough freezer stock for this refill'; end if;
- ci:=jsonb_set(ci,array[p_category],(ci->p_category)||jsonb_build_object('freezer',f-p_quantity,'cart',c+p_quantity));
+ ci:=jsonb_set(ci,array[p_category],(ci->p_category)||jsonb_build_object('freezer',f,'cart',c+p_quantity));
  update inventory set data=jsonb_set(blob,array[p_cart_id],ci,true),updated_at=now() where id=1;
  logid:=nextval('app_private.opening_log_id');
  insert into cart_loadings(id,cart_id,date,time,type,item,qty,note) values(logid,p_cart_id,p_date,to_char(now() at time zone 'Asia/Kolkata','HH24:MI'),'CART_LOAD',p_category,p_quantity,'Manager refill · '||coalesce(s.name,'manager'));

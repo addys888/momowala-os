@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StockRefill } from './StockRefill';
 import { supabase } from '../lib/supabase';
 import { openingBusinessDate, validateOpeningLoad } from '../lib/openingInventory';
 import { nativeCommand } from '../lib/nativeApp';
@@ -102,6 +103,9 @@ export function OpeningInventory({cartId,cart,stockTypes=[],onReady,onManager,st
         <button style={{...button,marginLeft:8,background:'#fff',color:'#0A2F5C'}} disabled={busy} onClick={()=>setReview(false)}>Edit</button>
       </div>}
     </>}
+    {/* Mid-service top-up. Only after today's load is recorded, and only for the
+        assigned manager, matching who may submit the load itself. */}
+    {record && loaded && access?.canLoad && session?.role==='staff' && <StockRefill key={`${cartId}:${date}`} cartId={cartId} date={date} stockTypes={stockTypes}/>}
     {__ANDROID_APP__ && native && access?.canLoad && session?.role==='staff' && (!native.enabled || !native.notifications || !native.exact || native.cartId!==cartId) && <details style={{borderTop:'1px solid #E3E9EF',marginTop:18,paddingTop:14,fontSize:13}}>
       <summary style={{cursor:'pointer',fontWeight:650}}>Set up opening reminders</summary>
       <p style={{lineHeight:1.6,margin:'7px 0 10px',color:'#617184'}}>Rings and vibrates until acknowledged or opening stock is saved. Acknowledgment silences today’s reminder without marking stock ready. Android sound, notification and battery settings still apply. Alarms continue after logout until you unassign this phone. Sign in to save inventory. Force-stopping the app prevents reminders. Changes from another phone are checked while this screen is open.</p>
