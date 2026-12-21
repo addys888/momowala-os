@@ -1508,7 +1508,7 @@ create table if not exists public.closing_reports (
  id bigint generated always as identity primary key, cart_id text not null references public.carts(id),
  business_date date not null, due_at timestamptz not null, stock_types jsonb not null,
  cash_count numeric(12,2), quantities jsonb, notes text, submitted_by bigint, submitted_name text,
- submitted_at timestamptz, operation_id uuid unique, owner_read_at timestamptz,
+ submitted_at timestamptz, operation_id uuid unique, owner_read_at timestamptz, plate_counts jsonb,
  unique(cart_id,business_date)
 );
 create table if not exists app_private.closing_deliveries (
@@ -1569,9 +1569,9 @@ begin
  (select * from closing_reports where cart_id=p_cart_id and (submitted_at is null or owner_read_at is null or business_date>=(now() at time zone 'Asia/Kolkata')::date-60)) r;
  return jsonb_build_object('settings',case when cfg.cart_id is null then jsonb_build_object('enabled',false,'closing_time','22:00:00','revision',0) else to_jsonb(cfg) end, 'canSubmit',manager,'managerRevision',(select revision from cart_opening_managers where cart_id=p_cart_id),'reports',reports,'serverNow',now());
 end $$;
-create or replace function public.app_submit_closing(p_cart_id text,p_report_id bigint,p_operation_id uuid,p_cash numeric,p_quantities jsonb,p_notes text default '')
+create or replace function public.app_submit_closing(p_cart_id text,p_report_id bigint,p_operation_id uuid,p_cash numeric,p_quantities jsonb,p_notes text default '',p_plates jsonb default null)
 returns jsonb language plpgsql security definer set search_path=public,app_private as $$
-declare r closing_reports; s app_sessions:=app_private.session(); item jsonb; n numeric; keys int;
+declare r closing_reports; s app_sessions:=app_private.session(); item jsonb; n numeric; keys int; cat record; sold record;
 begin
  perform pg_advisory_xact_lock(hashtextextended(p_cart_id,17));
  if not app_private.closing_manager(p_cart_id) then raise exception 'Only the assigned active manager can submit closing' using errcode='42501'; end if;
@@ -1580,7 +1580,7 @@ begin
  select * into r from closing_reports where id=p_report_id and cart_id=p_cart_id for update;
  if not found then raise exception 'Closing report not found'; end if;
  if r.submitted_at is not null then
-  if r.operation_id=p_operation_id and r.cash_count=p_cash and r.quantities=p_quantities and r.notes=coalesce(p_notes,'') then return to_jsonb(r); end if;
+  if r.operation_id=p_operation_id and r.cash_count=p_cash and r.quantities=p_quantities and r.notes=coalesce(p_notes,'') and r.plate_counts is not distinct from p_plates then return to_jsonb(r); end if;
   raise exception 'Closing already submitted. Reload to view the saved report.';
  end if;
  if not exists(select 1 from cart_closing_settings where cart_id=p_cart_id and enabled) then raise exception 'Closing workflow is disabled'; end if;
@@ -1594,7 +1594,22 @@ begin
   n:=(p_quantities->>(item->>'key'))::numeric;
   if n<0 or n>100000 or n<>trunc(n) then raise exception 'Stock counts must be whole pieces, zero or more'; end if;
  end loop;
- update closing_reports set cash_count=p_cash,quantities=p_quantities,notes=coalesce(p_notes,''),submitted_by=s.staff_id,submitted_name=s.name,submitted_at=now(),operation_id=p_operation_id where id=r.id returning * into r;
+ -- Plate counts are optional, so an older app can still close the day.
+ if p_plates is not null then
+  if jsonb_typeof(p_plates)<>'object' then raise exception 'Plate counts must be grouped by category'; end if;
+  if (select count(*) from jsonb_object_keys(p_plates))>40 then raise exception 'Too many plate categories'; end if;
+  for cat in select key,value from jsonb_each(p_plates) loop
+   if jsonb_typeof(cat.value)<>'object' then raise exception 'Plate counts must be grouped by category'; end if;
+   if (select count(*) from jsonb_object_keys(cat.value))>40 then raise exception 'Too many plate items'; end if;
+   for sold in select key,value from jsonb_each(cat.value) loop
+    if jsonb_typeof(sold.value)<>'number' then raise exception 'Enter plates sold as a number'; end if;
+    n:=(sold.value#>>'{}')::numeric;
+    if n<0 or n>100000 or n<>trunc(n) then raise exception 'Plates sold must be whole half plates, zero or more'; end if;
+   end loop;
+  end loop;
+ end if;
+ update closing_reports set cash_count=p_cash,quantities=p_quantities,notes=coalesce(p_notes,''),plate_counts=p_plates,
+  submitted_by=s.staff_id,submitted_name=s.name,submitted_at=now(),operation_id=p_operation_id where id=r.id returning * into r;
  return to_jsonb(r);
 end $$;
 create or replace function public.app_ack_closing(p_cart_id text,p_report_id bigint) returns void language plpgsql security definer set search_path=public,app_private as $$
@@ -1648,8 +1663,8 @@ begin
  if found and p_dead then delete from push_subscriptions where endpoint=p_endpoint; end if;
 end $$;
 revoke all on function app_private.closing_manager(text),app_private.collect_closing_reports(timestamptz,text) from public,anon,authenticated;
-revoke all on function public.app_save_closing_settings(text,boolean,text,bigint),public.app_closing_status(text),public.app_submit_closing(text,bigint,uuid,numeric,jsonb,text),public.app_ack_closing(text,bigint),public.app_claim_closing_notifications(),public.app_finish_closing_notification(bigint,text,text,uuid,boolean,boolean) from public,anon,authenticated;
-grant execute on function public.app_save_closing_settings(text,boolean,text,bigint),public.app_closing_status(text),public.app_submit_closing(text,bigint,uuid,numeric,jsonb,text),public.app_ack_closing(text,bigint),public.app_claim_closing_notifications(),public.app_finish_closing_notification(bigint,text,text,uuid,boolean,boolean) to anon;
+revoke all on function public.app_save_closing_settings(text,boolean,text,bigint),public.app_closing_status(text),public.app_submit_closing(text,bigint,uuid,numeric,jsonb,text,jsonb),public.app_ack_closing(text,bigint),public.app_claim_closing_notifications(),public.app_finish_closing_notification(bigint,text,text,uuid,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.app_save_closing_settings(text,boolean,text,bigint),public.app_closing_status(text),public.app_submit_closing(text,bigint,uuid,numeric,jsonb,text,jsonb),public.app_ack_closing(text,bigint),public.app_claim_closing_notifications(),public.app_finish_closing_notification(bigint,text,text,uuid,boolean,boolean) to anon;
 notify pgrst,'reload schema';
 
 -- Daily stock and manager identity (20261019081525)
@@ -2030,7 +2045,7 @@ begin
  if expected is null or exists(select 1 from jsonb_array_elements(r.stock_types) t where expected->(t->>'key') is null or expected->(t->>'key')='null'::jsonb) then raise exception 'Expected stock is unavailable for this closing date. Ask the owner to review stock records.';end if;
  return expected;
 end $$;
-create or replace function public.app_submit_closing_checked(p_cart_id text,p_report_id bigint,p_operation_id uuid,p_cash numeric,p_quantities jsonb,p_expected jsonb,p_notes text default '')
+create or replace function public.app_submit_closing_checked(p_cart_id text,p_report_id bigint,p_operation_id uuid,p_cash numeric,p_quantities jsonb,p_expected jsonb,p_notes text default '',p_plates jsonb default null)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public,app_private as $$
 declare expected jsonb; result jsonb;
 begin
@@ -2040,11 +2055,11 @@ begin
  expected:=app_closing_stock_check(p_cart_id,p_report_id);
  if expected is distinct from p_expected then raise exception 'Stock changed. Review the latest expected counts before submitting.';end if;
  if exists(select 1 from jsonb_each(p_quantities) q where q.value is distinct from expected->q.key) and length(trim(coalesce(p_notes,'')))=0 then raise exception 'Explain the stock difference after recounting or checking missing entries.';end if;
- result:=app_submit_closing(p_cart_id,p_report_id,p_operation_id,p_cash,p_quantities,p_notes);
+ result:=app_submit_closing(p_cart_id,p_report_id,p_operation_id,p_cash,p_quantities,p_notes,p_plates);
  update closing_reports set expected_quantities=expected where id=p_report_id and cart_id=p_cart_id;
  return result||jsonb_build_object('expected_quantities',expected);
 end $$;
-revoke all on function public.app_closing_stock_check(text,bigint), public.app_submit_closing_checked(text,bigint,uuid,numeric,jsonb,jsonb,text) from public,anon,authenticated;
-grant execute on function public.app_closing_stock_check(text,bigint), public.app_submit_closing_checked(text,bigint,uuid,numeric,jsonb,jsonb,text) to anon;
+revoke all on function public.app_closing_stock_check(text,bigint), public.app_submit_closing_checked(text,bigint,uuid,numeric,jsonb,jsonb,text,jsonb) from public,anon,authenticated;
+grant execute on function public.app_closing_stock_check(text,bigint), public.app_submit_closing_checked(text,bigint,uuid,numeric,jsonb,jsonb,text,jsonb) to anon;
 notify pgrst,'reload schema';
 commit;
