@@ -479,6 +479,28 @@ test('rollover fallback precedes writes and old cancellations cannot restore dis
  await sql("update carts set open_time='15:00' where id='test-a'");
 });
 
+test('task-style closing notifications send one notice and one reminder, alarm style re-rings',async()=>{
+ await sql(`delete from app_private.closing_deliveries; delete from closing_reports; delete from push_subscriptions;
+ insert into app_private.backend_config values(1,encode(digest('local-notification-secret','sha256'),'hex')) on conflict(id) do update set secret_hash=excluded.secret_hash;
+ update staff set active=true where id=101; update cart_opening_managers set staff_id=101 where cart_id='test-a';
+ update cart_closing_settings set enabled=true,updated_at=now(),notification_style='task' where cart_id='test-a';
+ insert into push_subscriptions(endpoint,cart_id,role,staff_id,p256dh,auth) values('fcm:task-manager','test-a','staff',101,'binding','');`);
+ const backend=async q=>{const raw=await sql(`begin;set local role anon;set local request.headers='{"x-backend-secret":"local-notification-secret"}';${q};commit;`);return raw.split('\n').filter(x=>x.startsWith('[')).at(-1);};
+ const claimAt=async ago=>{await sql(`delete from app_private.closing_deliveries; delete from closing_reports where cart_id='test-a'; insert into closing_reports(cart_id,business_date,due_at,stock_types) values('test-a',current_date,now()-interval '${ago}','[]')`);return JSON.parse(await backend('select app_claim_closing_notifications()'));};
+ // At closing time: the first notice, worded as a task, with its style for the phone.
+ const first=await claimAt('5 minutes');assert.equal(first.length,1);assert.equal(first[0].style,'task');assert.equal(first[0].title,'Submit day-end close');assert.match(first[0].tag,/-0$/);
+ // Half an hour on: the single reminder. Hours later it is still the same reminder, never a third notice.
+ const reminder=await claimAt('40 minutes');assert.match(reminder[0].tag,/-1$/);assert.match(reminder[0].body,/^Reminder:/);
+ const late=await claimAt('5 hours');assert.match(late[0].tag,/-1$/);
+ const d=late[0];await backend(`select app_finish_closing_notification(${d.id},'${d.endpoint}','${d.tag}','${d.lease}',true)`);
+ assert.equal(JSON.parse(await backend('select app_claim_closing_notifications()')).length,0);
+ // Alarm style keeps today's 10-minute re-ring.
+ await sql("update cart_closing_settings set notification_style='alarm' where cart_id='test-a'");
+ const alarm=await claimAt('5 hours');assert.equal(alarm[0].style,'alarm');assert.match(alarm[0].tag,/-30$/);
+ await assert.rejects(sql("update cart_closing_settings set notification_style='loud' where cart_id='test-a'"),/notification_style_check/);
+ await sql("delete from push_subscriptions; delete from app_private.closing_deliveries; delete from closing_reports where cart_id='test-a'");
+});
+
 test('first closing setup returns usable defaults and can be saved by the owner',async()=>{
  await sql("delete from cart_closing_settings where cart_id='test-a';update staff set active=true where id=101;update cart_opening_managers set staff_id=101 where cart_id='test-a'");
  const status=JSON.parse(await request("select app_closing_status('test-a')",owner));

@@ -32,8 +32,7 @@ public final class InventoryReminders {
     }
     static NotificationManager manager(Context c) { return (NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE); }
     static JSONObject status(Context c) throws Exception {
-        channel(c); boolean notifications=manager(c).areNotificationsEnabled();
-        if(Build.VERSION.SDK_INT>=26) notifications &= manager(c).getNotificationChannel(CHANNEL).getImportance()!=NotificationManager.IMPORTANCE_NONE;
+        boolean notifications=DailyTasks.enabled(c);
         return new JSONObject().put("enabled",prefs(c).getBoolean("enabled",false)).put("cartId",prefs(c).getString("cartId","" )).put("notifications",notifications)
             .put("exact",Build.VERSION.SDK_INT<31 || alarms(c).canScheduleExactAlarms());
     }
@@ -67,42 +66,36 @@ public final class InventoryReminders {
         String time=prefs(c).getString("openTime",""); if(time.isEmpty())return;
         long now=System.currentTimeMillis();
         long next=OpeningSchedule.next(time,now,quietDate(c),repeat);
-        try {
-            if(Build.VERSION.SDK_INT<31 || alarms(c).canScheduleExactAlarms()) alarms(c).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,intent(c));
-            else alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,intent(c));
-        } catch(SecurityException denied) { alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,intent(c)); }
+        // After today's first notice, wait for the follow-up slot rather than notifying again now.
+        String day=OpeningSchedule.date(OpeningSchedule.businessOpening(time,now));
+        if(prefs(c).getString("noticeDate","").equals(day) && !day.equals(quietDate(c)))
+            next=Math.max(next,prefs(c).getLong("nextNoticeAt",0));
+        setAlarm(c,next);
     }
     static synchronized void fire(Context c) {
         long now=System.currentTimeMillis();
         if(!prefs(c).getBoolean("enabled",false)) { clear(c); return; }
         String time=prefs(c).getString("openTime",""); if(time.isEmpty()) return;
         long open=OpeningSchedule.businessOpening(time,now);
-        if(now<open-30*60_000L || OpeningSchedule.date(open).equals(quietDate(c))) { schedule(c,false); return; }
-        channel(c);
+        String day=OpeningSchedule.date(open);
+        if(now<open-30*60_000L || day.equals(quietDate(c))) { schedule(c,false); return; }
+        // At most two notices a day: the start-loading notice and one follow-up reminder.
+        int sent=prefs(c).getString("noticeDate","").equals(day)?prefs(c).getInt("noticeCount",0):0;
+        if(sent>=DailyTasks.MAX_NOTICES) { setAlarm(c,open+OpeningSchedule.DAY-30*60_000L); return; }
         Intent launch=new Intent(c,MainActivity.class).putExtra("acknowledgeOpening",true).putExtra("notificationTarget","stock").putExtra("notificationCart",prefs(c).getString("cartId","")).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content=PendingIntent.getActivity(c,ID,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
-        b.setSmallIcon(R.drawable.ic_stat_cartlyft).setContentTitle("Prepare opening inventory")
-         .setContentText("Load today's stock into the cart. Tap to review and save quantities.")
-         .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE)
-         .setPriority(Notification.PRIORITY_HIGH).setContentIntent(content).setOngoing(true).setAutoCancel(false);
-        if(Build.VERSION.SDK_INT<26) b.setSound(AlertSound.uri(c),AlertSound.attributes()).setVibrate(AlertSound.VIBRATION);
-        PendingIntent ack=PendingIntent.getBroadcast(c,ID,new Intent(c,PartnerAlertReceiver.class).setAction("cartlyft.ACK_OPENING"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_view,"Start loading · silence",content).build());
-        b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Acknowledge",ack).build());
-        boolean managed=AlertPlaybackService.start(c,"inventory",CHANNEL);
-        if(managed) {
-            if(Build.VERSION.SDK_INT>=26)b.setGroup("cartlyft-alerts").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
-            else b.setSound(null).setVibrate(null);
-        }
-        Notification.Builder locked=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
-        locked.setSmallIcon(R.drawable.ic_stat_cartlyft).setContentTitle("Cartlyft opening reminder")
-            .setContentText("Tap to load opening stock and silence this reminder.").setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(content).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_view,"Start loading · silence",content).build())
-            .addAction(new Notification.Action.Builder(android.R.drawable.ic_lock_silent_mode,"Acknowledge",ack).build());
-        b.setPublicVersion(locked.build());
-        Notification n=b.build();if(!managed)n.flags|=Notification.FLAG_INSISTENT;
+        String body=sent==0?"Load today's stock into the cart and save the quantities before opening.":"Reminder: today's loading isn't saved yet. Load the stock and save the quantities.";
+        Notification n=DailyTasks.build(c,"Start loading",body,"Start loading","Opening stock needs loading",content);
         try { manager(c).notify(ID,n); } catch(SecurityException denied) { /* Permission status is visible in the app. */ }
-        schedule(c,true);
+        long nextAt=sent+1<DailyTasks.MAX_NOTICES?now+DailyTasks.REMINDER_DELAY:open+OpeningSchedule.DAY-30*60_000L;
+        prefs(c).edit().putString("noticeDate",day).putInt("noticeCount",sent+1).putLong("nextNoticeAt",nextAt).apply();
+        setAlarm(c,nextAt);
+    }
+    static void setAlarm(Context c,long at) {
+        alarms(c).cancel(intent(c));
+        try {
+            if(Build.VERSION.SDK_INT<31 || alarms(c).canScheduleExactAlarms()) alarms(c).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,intent(c));
+            else alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,intent(c));
+        } catch(SecurityException denied) { alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,intent(c)); }
     }
 }

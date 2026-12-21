@@ -46,8 +46,7 @@ public final class PartnerMessagingService extends FirebaseMessagingService {
         boolean notifications=PartnerAlerts.manager(c).areNotificationsEnabled();
         if(android.os.Build.VERSION.SDK_INT>=26) {
             notifications &= PartnerAlerts.manager(c).getNotificationChannel(PartnerAlerts.INFO_CHANNEL).getImportance()!=android.app.NotificationManager.IMPORTANCE_NONE;
-            if("staff".equals(PartnerAlerts.prefs(c).getString("role","")))
-                notifications &= PartnerAlerts.manager(c).getNotificationChannel(PartnerAlerts.CHANNEL).getImportance()!=android.app.NotificationManager.IMPORTANCE_NONE;
+            if("staff".equals(PartnerAlerts.prefs(c).getString("role","")))notifications &= DailyTasks.enabled(c);
         }
         return new org.json.JSONObject().put("notifications",notifications).put("configured",configured).put("token",c.getSharedPreferences("fcm",MODE_PRIVATE).getString("token",""));
     }

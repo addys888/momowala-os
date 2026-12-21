@@ -14,6 +14,9 @@ self.addEventListener('push', (event) => {
   if(data.mode==='closing_stop'){event.waitUntil(self.registration.getNotifications({tag:data.tag}).then(list=>list.forEach(n=>n.close())));return;}
   const title = data.title || 'Cartlyft';
   const isOrder = /^order-/.test(data.tag || '');
+  // Daily task notifications (style 'task') sound once and carry one button to the report.
+  const isTask = data.style === 'task';
+  const isClosingTask = isTask && /^closing-manager-/.test(data.tag || '');
   const options = {
     body: data.body || '',
     icon: '/momowala-logo.png',
@@ -22,9 +25,9 @@ self.addEventListener('push', (event) => {
     // Repeat rings reuse the tag so they replace rather than stack; renotify
     // makes each replacement alert (buzz/sound) again instead of arriving silently.
     renotify: data.renotify !== false,
-    requireInteraction: data.requireInteraction !== false,
-    vibrate: data.vibrate || (isOrder || /^closing-/.test(data.tag || '') ? [500, 200, 500, 200, 700] : undefined),
-    actions: isOrder ? [{ action: 'open', title: 'View order' }] : [],
+    requireInteraction: isTask ? false : data.requireInteraction !== false,
+    vibrate: data.vibrate || (!isTask && (isOrder || /^closing-/.test(data.tag || '')) ? [500, 200, 500, 200, 700] : undefined),
+    actions: isOrder ? [{ action: 'open', title: 'View order' }] : isClosingTask ? [{ action: 'open', title: 'Submit closing' }] : [],
     data: { url: data.url || '/' },
   };
   event.waitUntil(self.registration.showNotification(title, options));

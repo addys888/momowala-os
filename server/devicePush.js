@@ -12,7 +12,7 @@ export async function sendDevicePush(subscription, payload) {
   if(!app)app=initializeApp({credential:cert(config),projectId:config.project_id},'cartlyft-push');
   try {
     return await getMessaging(app).send({token:subscription.endpoint.slice(4),android:{priority:'high',ttl:3600000},
-      data:{binding:subscription.p256dh,tag:String(payload.tag),title:String(payload.title),body:String(payload.body),mode:payload.mode || 'alert',cartId:payload.cartId || '',date:payload.date || ''}});
+      data:{binding:subscription.p256dh,style:String(payload.style||''),tag:String(payload.tag),title:String(payload.title),body:String(payload.body),mode:payload.mode || 'alert',cartId:payload.cartId || '',date:payload.date || ''}});
   }catch(e){
     if(['messaging/registration-token-not-registered','messaging/invalid-registration-token'].includes(e.code))e.statusCode=410;
     throw e;

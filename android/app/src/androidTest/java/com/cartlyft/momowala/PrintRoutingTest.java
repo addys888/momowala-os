@@ -189,7 +189,11 @@ public class PrintRoutingTest extends Instrumentation {
         // Opening completion must never suppress a closing reminder.
         InventoryReminders.prefs(c).edit().putString("cartId","test-cart").putString("completedDate","2099-01-01").commit();
         PartnerMessagingService.handle(c,payload);
-        check(AlertPlaybackService.pending(c).contains("partner:"+key),"Closing was suppressed by opening completion");
+        boolean closingPosted=false;
+        for(android.service.notification.StatusBarNotification posted:PartnerAlerts.manager(c).getActiveNotifications())
+            if(("partner:"+key).equals(posted.getTag()))closingPosted=true;
+        check(closingPosted,"Closing was suppressed by opening completion");
+        check(!AlertPlaybackService.pending(c).contains("partner:"+key),"Closing task notification must not loop an alarm");
         new PartnerAlertReceiver().onReceive(c,new Intent("cartlyft.ACK_ALL"));
         new PartnerAlertReceiver().onReceive(c,new Intent("cartlyft.ACK").putExtra("key",key));
         check(!AlertPlaybackService.pending(c).contains("partner:"+key),"Summary silence left closing ringing");
@@ -217,7 +221,9 @@ public class PrintRoutingTest extends Instrumentation {
             if(("partner:"+silenceKey).equals(posted.getTag()))visible=posted.getNotification();
         check(visible!=null && visible.publicVersion!=null,"Missing lock-screen notification copy");
         check(visible.publicVersion.visibility==android.app.Notification.VISIBILITY_PUBLIC,"Lock-screen copy is hidden");
-        check(visible.publicVersion.actions.length==2,"Lock-screen closing actions missing");
+        check(visible.publicVersion.actions.length==1,"Lock-screen closing action missing");
+        check(visible.actions.length==1 && "Submit closing".contentEquals(visible.actions[0].title),"Submit closing button missing");
+        check((visible.flags & android.app.Notification.FLAG_INSISTENT)==0 && (visible.flags & android.app.Notification.FLAG_ONGOING_EVENT)==0,"Closing task must sound once and be dismissable");
         check("Day-end closing needs submission".equals(visible.publicVersion.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)),"Lock-screen copy leaked report details");
         new PartnerAlertReceiver().onReceive(c,new Intent("cartlyft.SILENCE_CLOSING").putExtra("key",silenceKey));
         check(!AlertPlaybackService.pending(c).contains("partner:"+silenceKey),"Explicit silence did not stop closing");
