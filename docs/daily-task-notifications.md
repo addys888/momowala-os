@@ -23,6 +23,20 @@ report still isn't saved. They sound once like any notification (no looping soun
 - **Web push (`sw.js`):** task-style closing notices get a **Submit closing** button and normal
   vibration; `useNotificationNavigation` opens the closing screen from `?open=closing`.
 
+## Before you deploy anything
+
+GitHub `main` is stale (last pushed 2026-10-12). Production is deployed with `vercel --prod` from a
+local checkout, so deploying from `main` would roll the live app back by two months.
+
+This branch is based on `codex/android-operations-review` at `6789206`, which matches the live
+production deploy of 2026-12-21 18:57 UTC file for file (checked on every file that changed since the
+previous deploy, plus the 1.8.8 download). `codex/android-operations-review` has one newer commit
+(`aec5596`, closing plate counts) that is not deployed yet; it merges with this branch without conflicts.
+
+1. Bring `main` up to the live code: merge `codex/android-operations-review` at `6789206` (or the
+   computer that last deployed pushes its checkout) so `main` equals production.
+2. Merge this branch on top. Deploy only from that result, never from an older checkout.
+
 ## Rollout order
 
 1. Review and merge. Run `npm run check:android` (debug build, instrumented test build, lint) — not run
