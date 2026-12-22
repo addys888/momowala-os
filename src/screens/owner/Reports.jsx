@@ -6,7 +6,7 @@ import { TrendingUp, Plus, Check, Clock, IndianRupee, Trash2, Edit3, ChevronDown
 
 import { TODAY, WARE_TYPES, brand, partnerColors as colors, cashPart, upiPart, dayCloseWare, editInput, editLabel, isOnline, isPaid, istDateLabel, localDate, menuFor, vendorEnabledFor } from '../../core';
 
-import { EditModalShell, MetricCard, SectionHeader } from '../../components/shared';
+import { EditModalShell, ErrorBoundary, MetricCard, SectionHeader } from '../../components/shared';
 
 const EXPENSE_CATEGORIES = ['Frozen momo stock', 'Vegetables / paneer', 'Oil & consumables', 'Gas / fuel', 'Packaging', 'Rent / pitch', 'Other'];
 // Inclusive start date (YYYY-MM-DD, IST) for a period. Derived from the IST
@@ -320,8 +320,8 @@ function Reports({ state, updateState, cartId, initialView='revenue' }) {
         ))}
       </div>
 
-      {view === 'tracker' && <DailyTrackerReport key={cartId} cartId={cartId} state={state} />}
-      {view === 'profit' && <DailyProfit key={cartId} cartId={cartId} stockTypes={menu.stockTypes||[]} />}
+      {view === 'tracker' && <ErrorBoundary title="Daily tracker could not be shown"><DailyTrackerReport key={cartId} cartId={cartId} state={state} /></ErrorBoundary>}
+      {view === 'profit' && <ErrorBoundary title="Daily profit could not be shown"><DailyProfit key={cartId} cartId={cartId} stockTypes={menu.stockTypes||[]} /></ErrorBoundary>}
       {view === 'revenue' && (<>
       {/* Period toggle */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
