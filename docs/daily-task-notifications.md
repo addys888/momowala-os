@@ -28,12 +28,12 @@ report still isn't saved. They sound once like any notification (no looping soun
 GitHub `main` is stale (last pushed 2026-10-12). Production is deployed with `vercel --prod` from a
 local checkout, so deploying from `main` would roll the live app back by two months.
 
-This branch is based on `codex/android-operations-review` at `6789206`, which matches the live
-production deploy of 2026-12-21 18:57 UTC file for file (checked on every file that changed since the
-previous deploy, plus the 1.8.8 download). `codex/android-operations-review` has one newer commit
-(`aec5596`, closing plate counts) that is not deployed yet; it merges with this branch without conflicts.
+This branch includes `codex/android-operations-review` at `aec5596` (closing plate counts), which is
+what production runs since the deploy of 2026-12-22 03:48 UTC (checked file for file on everything
+that changed since the previous deploy). The plate-count database change is already in the live
+database, though it was not recorded as a migration there.
 
-1. Bring `main` up to the live code: merge `codex/android-operations-review` at `6789206` (or the
+1. Bring `main` up to the live code: merge `codex/android-operations-review` at `aec5596` (or the
    computer that last deployed pushes its checkout) so `main` equals production.
 2. Merge this branch on top. Deploy only from that result, never from an older checkout.
 
@@ -41,7 +41,9 @@ previous deploy, plus the 1.8.8 download). `codex/android-operations-review` has
 
 1. Review and merge. Run `npm run check:android` (debug build, instrumented test build, lint) — not run
    yet; no Android SDK was available where this was written.
-2. Apply `supabase/migrations/20261221120000_daily_task_notifications.sql`. Nothing changes yet: every
+2. Apply only `supabase/migrations/20261221120000_daily_task_notifications.sql` (for example in the
+   SQL editor). Avoid `supabase db push`: the live database's migration list stops at 2026-12-21, so it
+   would also try to run three older files whose changes were applied by hand. Nothing changes yet: every
    cart stays on `alarm`.
 3. Deploy the web app (`vercel --prod`). Still no change while carts are on `alarm`.
 4. Release the APK (version bump, sign, publish) and install it on the staff phones. From then on the
