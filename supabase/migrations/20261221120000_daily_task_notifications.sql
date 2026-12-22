@@ -4,7 +4,7 @@
 --   'alarm' (default, today's behaviour): the closing alert re-rings every 10 minutes until the
 --           report is submitted.
 --   'task'  : one "Submit day-end close" notification at closing time and one reminder 30 minutes
---           later if the report is still not submitted. Nothing more. Meant for app 1.8.9+, which
+--           later if the report is still not submitted. Nothing more. Meant for the first app release after 1.8.9, which
 --           shows it as a normal notification with a "Submit closing" button.
 -- Switching a cart: update cart_closing_settings set notification_style='task' where cart_id='...';
 -- Reverting:        update cart_closing_settings set notification_style='alarm' where cart_id='...';

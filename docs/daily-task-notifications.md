@@ -28,12 +28,12 @@ report still isn't saved. They sound once like any notification (no looping soun
 GitHub `main` is stale (last pushed 2026-10-12). Production is deployed with `vercel --prod` from a
 local checkout, so deploying from `main` would roll the live app back by two months.
 
-This branch includes `codex/android-operations-review` at `aec5596` (closing plate counts), which is
-what production runs since the deploy of 2026-12-22 03:48 UTC (checked file for file on everything
-that changed since the previous deploy). The plate-count database change is already in the live
+This branch includes `codex/android-operations-review` at `b25c8cb` (daily tracker fix and app 1.8.9),
+which is what production runs since the deploy of 2026-12-22 09:58 UTC (checked file for file on
+everything that changed since the previous deploy). The plate-count database change is already in the live
 database, though it was not recorded as a migration there.
 
-1. Bring `main` up to the live code: merge `codex/android-operations-review` at `aec5596` (or the
+1. Bring `main` up to the live code: merge `codex/android-operations-review` at `b25c8cb` (or the
    computer that last deployed pushes its checkout) so `main` equals production.
 2. Merge this branch on top. Deploy only from that result, never from an older checkout.
 
@@ -46,7 +46,8 @@ database, though it was not recorded as a migration there.
    would also try to run three older files whose changes were applied by hand. Nothing changes yet: every
    cart stays on `alarm`.
 3. Deploy the web app (`vercel --prod`). Still no change while carts are on `alarm`.
-4. Release the APK (version bump, sign, publish) and install it on the staff phones. From then on the
+4. Release the APK as the next version after 1.8.9 (version bump, sign, publish; 1.8.9 itself does not
+   contain these changes) and install it on the staff phones. From then on the
    start-loading reminder is the new style, and closing alerts show as normal notifications.
 5. Switch the cart: `update cart_closing_settings set notification_style='task' where cart_id='momowala';`
    Revert any time with `notification_style='alarm'`.
