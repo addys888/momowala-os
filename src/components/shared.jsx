@@ -255,4 +255,23 @@ function OrderItemLines({ items = [], muted, collapsible = false }) {
 }
 
 
-export { LoginShell, LoginFields, EditModalShell, CartIcon, TopBar, BottomNav, MetricCard, Alert, StockRow, OrderRow, SectionHeader, MenuItemRow, SimpleItemRow, OrderItemLines };
+// A render error anywhere inside a tab used to unmount the whole app, leaving a blank
+// white screen with no way back. This keeps the failure inside the tab that caused it.
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { try { console.error('[cartlyft] tab crashed', error); } catch { /* console may be gone */ } }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div style={{ background: '#fff', border: `1px solid ${colors.border}`, borderRadius: 12, padding: 14, fontSize: 13, color: colors.ink }}>
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>{this.props.title || 'This section could not be shown'}</div>
+        <div style={{ color: colors.muted, marginBottom: 10 }}>Something went wrong reading this report. The rest of the app still works — pick another tab, or try again.</div>
+        <button onClick={() => this.setState({ failed: false })}
+          style={{ minHeight: 40, padding: '0 14px', background: colors.ink, color: colors.primary, border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+      </div>
+    );
+  }
+}
+
+export { LoginShell, LoginFields, EditModalShell, CartIcon, TopBar, BottomNav, MetricCard, Alert, StockRow, OrderRow, SectionHeader, MenuItemRow, SimpleItemRow, OrderItemLines, ErrorBoundary };

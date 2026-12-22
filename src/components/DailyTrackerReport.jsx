@@ -21,7 +21,7 @@ export function DailyTrackerReport({ cartId, state }) {
   const [refills, setRefills] = useState([]);
   const [loads, setLoads] = useState([]);
   const [reports, setReports] = useState([]);
-  const [date, setDate] = useState(localDate());
+  const [date, setDate] = useState('');
   const [status, setStatus] = useState('loading');
 
   useEffect(() => {
@@ -76,11 +76,14 @@ export function DailyTrackerReport({ cartId, state }) {
   }, [state.orders, cartId]);
 
   const dates = useMemo(() => [...byDate.keys()].sort().reverse(), [byDate]);
-  const day = byDate.get(date);
+  // Today often has no opening load yet (the manager loads in the morning), so the
+  // picker falls back to the most recent day that does rather than selecting a blank.
+  const activeDate = byDate.has(date) ? date : (dates[0] || '');
+  const day = byDate.get(activeDate);
 
   const t = useMemo(() => {
     if (!day) return null;
-    const dayOrders = ordersFor.get(date) || [];
+    const dayOrders = ordersFor.get(activeDate) || [];
     return buildDailyTracker({
       menu,
       loading: day.loading || {},
@@ -92,7 +95,7 @@ export function DailyTrackerReport({ cartId, state }) {
       // Prefer the counted cash from the closing report; fall back to punched takings.
       collected: day.cash != null ? Number(day.cash) : (dayOrders.length ? collectedFromOrders(dayOrders) : null),
     });
-  }, [day, date, ordersFor, menu]);
+  }, [day, activeDate, ordersFor, menu]);
 
   const history = useMemo(() => dates.slice(0, 14).map((d) => {
     const e = byDate.get(d); const ords = ordersFor.get(d) || [];
@@ -106,6 +109,9 @@ export function DailyTrackerReport({ cartId, state }) {
   if (status === 'loading') return <div style={{ ...card, color: colors.muted, fontSize: 13 }}>Loading daily tracker…</div>;
   if (status === 'error') return <div style={{ ...card, color: colors.red, fontSize: 13 }}>Could not load loading/return history. Check the connection and reopen Reports.</div>;
   if (!dates.length) return <div style={{ ...card, color: colors.muted, fontSize: 13 }}>No loading recorded yet. Once the manager submits an opening load, each day appears here.</div>;
+  // Every table below reads the built tracker, so bail out rather than throw if a day
+  // somehow has no figures to show.
+  if (!t) return <div style={{ ...card, color: colors.muted, fontSize: 13 }}>No loading recorded for this day.</div>;
 
   return (
     <div>
@@ -113,7 +119,7 @@ export function DailyTrackerReport({ cartId, state }) {
 
       <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <label style={{ fontSize: 12, color: colors.muted, fontWeight: 700 }}>DATE</label>
-        <select value={date} onChange={(e) => setDate(e.target.value)}
+        <select value={activeDate} onChange={(e) => setDate(e.target.value)}
           style={{ flex: 1, minWidth: 150, minHeight: 40, padding: '8px 10px', border: `1px solid ${colors.border}`, borderRadius: 8, fontSize: 14 }}>
           {dates.map((d) => <option key={d} value={d}>{istDateLabel(new Date(`${d}T12:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short' })}</option>)}
         </select>
@@ -205,7 +211,7 @@ export function DailyTrackerReport({ cartId, state }) {
             <thead><tr><th style={th}>Date</th><th style={{ ...th, textAlign: 'right' }}>Plates</th><th style={{ ...th, textAlign: 'right' }}>Expected</th><th style={{ ...th, textAlign: 'right' }}>Counted</th><th style={{ ...th, textAlign: 'right' }}>Gap</th></tr></thead>
             <tbody>
               {history.map((h) => (
-                <tr key={h.date} onClick={() => setDate(h.date)} style={{ cursor: 'pointer', background: h.date === date ? '#F6F8FB' : undefined }}>
+                <tr key={h.date} onClick={() => setDate(h.date)} style={{ cursor: 'pointer', background: h.date === activeDate ? '#F6F8FB' : undefined }}>
                   <td style={td}>{istDateLabel(new Date(`${h.date}T12:00:00Z`), { day: 'numeric', month: 'short' })}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{n1(h.plates)}</td>
                   <td style={{ ...td, textAlign: 'right' }}>₹{r0(h.revenue)}</td>

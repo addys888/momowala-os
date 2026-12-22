@@ -11,8 +11,8 @@ android {
         minSdk 24
         targetSdk 35
         testInstrumentationRunner project.hasProperty('flowTests') ? 'com.cartlyft.momowala.TabFlowTest' : 'com.cartlyft.momowala.PrintRoutingTest'
-        versionCode 31
-        versionName '1.8.8'
+        versionCode 32
+        versionName '1.8.9'
     }
     signingConfigs {
         release {

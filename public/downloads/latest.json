@@ -1,8 +1,8 @@
 {
-  "versionCode": 31,
-  "versionName": "1.8.8",
-  "path": "/downloads/cartlyft-1.8.8.apk",
-  "bytes": 4386247,
-  "sha256": "8a420d8c6ff66136ee1e0ec944bda132baab8b57e268c584ae11f5ddf7de92f9",
-  "notes": "Mid-service refills are back: once today’s load is recorded, the manager can add extra pieces for a category and they count towards the day’s loading. Simpler daily stock with no freezer stage, and the owner Daily tracker report."
+  "versionCode": 32,
+  "versionName": "1.8.9",
+  "path": "/downloads/cartlyft-1.8.9.apk",
+  "bytes": 4389147,
+  "sha256": "7893f1723c335e311729824d778618da13b4f85ba017ffd9324ea88c5f20098e",
+  "notes": "Closing report now records plates sold per category alongside cash and remaining pieces, and submits again after a fault that blocked every submission since 2 November. Fixes the owner Daily tracker blanking the app when the day had no load yet."
 }

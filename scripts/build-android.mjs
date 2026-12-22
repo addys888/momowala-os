@@ -16,4 +16,4 @@ const data=readFileSync(apk);
 writeFileSync(apk+'.sha256',createHash('sha256').update(data).digest('hex')+`  ${filename}\n`);
 console.log(`Signed APK: ${apk} (${(data.length/1024/1024).toFixed(2)} MB)`);
 
-writeFileSync('public/downloads/latest.json',JSON.stringify({versionCode,versionName,path:`/downloads/${filename}`,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex'),notes:'Mid-service refills are back: once today\u2019s load is recorded, the manager can add extra pieces for a category and they count towards the day\u2019s loading. Simpler daily stock with no freezer stage, and the owner Daily tracker report.'},null,2)+'\n');
+writeFileSync('public/downloads/latest.json',JSON.stringify({versionCode,versionName,path:`/downloads/${filename}`,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex'),notes:'Closing report now records plates sold per category alongside cash and remaining pieces, and submits again after a fault that blocked every submission since 2 November. Fixes the owner Daily tracker blanking the app when the day had no load yet.'},null,2)+'\n');
