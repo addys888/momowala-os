@@ -60,7 +60,7 @@ export function DailyTrackerReport({ cartId, state }) {
     }
     for (const r of reports) {
       if (!r?.business_date) continue;
-      m.set(r.business_date, { ...(m.get(r.business_date) || {}), returns: r.quantities || {}, cash: r.cash_count, submitted: !!r.submitted_at });
+      m.set(r.business_date, { ...(m.get(r.business_date) || {}), returns: r.quantities || {}, cash: r.cash_count, submitted: !!r.submitted_at, counted: r.plate_counts || null });
     }
     return m;
   }, [loads, reports, refills]);
@@ -86,6 +86,9 @@ export function DailyTrackerReport({ cartId, state }) {
       loading: day.loading || {},
       returns: day.returns || {},
       orders: dayOrders,
+      // The manager's own plate counts beat the order-derived guess, so plates sold
+      // but never punched stop being charged to the residual steam figure.
+      overrides: day.counted || {},
       // Prefer the counted cash from the closing report; fall back to punched takings.
       collected: day.cash != null ? Number(day.cash) : (dayOrders.length ? collectedFromOrders(dayOrders) : null),
     });
@@ -93,7 +96,7 @@ export function DailyTrackerReport({ cartId, state }) {
 
   const history = useMemo(() => dates.slice(0, 14).map((d) => {
     const e = byDate.get(d); const ords = ordersFor.get(d) || [];
-    const row = buildDailyTracker({ menu, loading: e.loading || {}, returns: e.returns || {}, orders: ords,
+    const row = buildDailyTracker({ menu, loading: e.loading || {}, returns: e.returns || {}, orders: ords, overrides: e.counted || {},
       collected: e.cash != null ? Number(e.cash) : (ords.length ? collectedFromOrders(ords) : null) });
     return { date: d, ...row };
   }), [dates, byDate, ordersFor, menu]);

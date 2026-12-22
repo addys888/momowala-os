@@ -93,6 +93,8 @@ function StaffApp({ state, updateState, onExit, cartId, staffName }) {
 
   // Staff only ever sees orders for their own cart.
   const todayOrders = state.orders.filter(o => o.cartId === cartId && o.date === TODAY);
+  // The closing report can fall on the previous business date, so it needs a few days.
+  const cartOrders = state.orders.filter(o => o.cartId === cartId);
   const myOrders = todayOrders.filter(o => o.staff === staffName);
   // Uncollected orders across ALL days — an unpaid order that rolled past its
   // day must still be collectable, or it's lost (invisible to owner revenue too).
@@ -261,7 +263,7 @@ function StaffApp({ state, updateState, onExit, cartId, staffName }) {
         {/* Shown on EVERY tab until this phone actually has push enabled — a
             staff phone without it stays silent for customer orders. */}
         <OrderAlertsPrompt cartId={cartId} role="staff" />
-        <ClosingWorkflow key={`closing-${cartId}`} cartId={cartId} />
+        <ClosingWorkflow key={`closing-${cartId}`} cartId={cartId} menu={menu} orders={cartOrders} />
         <OpeningInventory staffFlow showDetails={tab==='stock'} key={cartId} onManager={setIsManager} cartId={cartId} cart={cartInfo} stockTypes={menu.stockTypes || []} />
         {( __ANDROID_APP__ || tab === 'order') && <RemindersButton cartId={cartId} role="staff" />}
         {tab === 'order' && isManager && <PrepChecklist key={`packing-${cartId}`} state={state} cartId={cartId} readOnly />}
