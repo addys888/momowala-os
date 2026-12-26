@@ -21,6 +21,7 @@ jobs:
       - name: Database integration tests
         run: |
           export PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
+          sudo mkdir -p /var/run/postgresql && sudo chmod 777 /var/run/postgresql
           npm run test:db:setup
           node --test --test-concurrency=1 tests/database.test.js tests/stockRefill.test.js tests/passwords.test.js
           # These releases are not folded into schema.sql yet, and one freezer
