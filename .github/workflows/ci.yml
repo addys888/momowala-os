@@ -1,0 +1,31 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Database integration tests
+        run: |
+          export PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
+          npm run test:db:setup
+          node --test --test-concurrency=1 tests/database.test.js tests/stockRefill.test.js tests/passwords.test.js
+          # These releases are not folded into schema.sql yet, and one freezer
+          # expectation in database.test.js predates them, so they run after it.
+          for m in 20261217090000 20261221093000 20261222120000; do
+            psql -q -h 127.0.0.1 -p 55439 -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/${m}_*.sql
+          done
+          node --test tests/closingPlates.test.js

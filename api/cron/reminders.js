@@ -1,3 +1,4 @@
+import { timedFetch, withLogging } from '../../server/http.js';
 import { sendDevicePush } from '../../server/devicePush.js';
 import { backendHeaders, cronAuthorized } from '../../server/auth.js';
 // Reminder cron. Runs every ~15 min (see vercel.json crons). For each active
@@ -13,14 +14,14 @@ const SB_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
 const SB_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 const WINDOW_MIN = 20; // must be >= the cron interval so a slot is never missed
 
-const sb = (path, init = {}) => fetch(`${SB_URL}/rest/v1/${path}`, {
+const sb = (path, init = {}) => timedFetch(`${SB_URL}/rest/v1/${path}`, {
   ...init,
   headers: { ...backendHeaders(), ...(init.headers || {}) },
 });
 
 const parseMin = (t) => { if (!t) return null; const [h, m] = String(t).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   // Auth: Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`. Also allow
   // `?key=<CRON_SECRET>` so an external scheduler can trigger it if needed.
   if (!cronAuthorized(req)) return res.status(401).json({ error: 'unauthorized' });
@@ -89,3 +90,5 @@ export default async function handler(req, res) {
 
   return res.status(200).json({ ok: true, istDate, istMin, due: due.length, sent, failed, skipped });
 }
+
+export default withLogging('cron/reminders', handler);

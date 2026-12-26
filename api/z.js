@@ -1,3 +1,4 @@
+import { timedFetch, withLogging } from '../server/http.js';
 // Durable aggregator redirect:  /z/<cartId>  ->  that cart's Zomato listing.
 //
 // Printed QR boards must NEVER point straight at a Zomato OneLink. Those get
@@ -20,7 +21,7 @@ const safe = (u) => {
   } catch { return null; }
 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const cartId = String(req.query?.c || req.query?.cartId || '').trim();
   const vendor = String(req.query?.v || 'zomato').toLowerCase() === 'swiggy' ? 'swiggy' : 'zomato';
   const home = cartId ? `/c/${encodeURIComponent(cartId)}` : '/';
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/menus?id=eq.1&select=data`, {
+    const r = await timedFetch(`${SB_URL}/rest/v1/menus?id=eq.1&select=data`, {
       headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
     });
     const rows = await r.json();
@@ -47,3 +48,5 @@ export default async function handler(req, res) {
     return res.status(302).end();
   }
 }
+
+export default withLogging('vendor-link', handler);

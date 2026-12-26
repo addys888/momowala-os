@@ -305,7 +305,7 @@ function DataReady({ children }) {
   const { hydrated, loadError, retryLoad } = useStore();
   const { pathname } = useLocation();
   if (hydrated || pathname === '/login' || pathname === '/admin/login') return children;
-  if (loadError) return <div role="alert" style={{padding:24}}><p>{loadError}</p><button onClick={retryLoad}>Retry connection</button></div>;
+  if (loadError) return <div role="alert" className="app-crash"><p>{loadError}</p><button onClick={retryLoad}>Retry connection</button></div>;
   return <AppLaunch />;
 }
 

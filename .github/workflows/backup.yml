@@ -1,0 +1,39 @@
+# Nightly encrypted copy of the production database (the Supabase free plan has
+# no automatic backups). Runs once this file is on the default branch.
+# Secrets: SUPABASE_DB_URL (session pooler URI), BACKUP_PASSPHRASE (24+ chars).
+# Restore: gpg -d backup.dump.gpg > backup.dump
+#          pg_restore --no-owner -d <EMPTY database URI> backup.dump
+name: Nightly database backup
+on:
+  schedule:
+    - cron: '41 20 * * *' # 2:11 am IST, after closing
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Refuse to run where strangers could download the files
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = "true" ] || { echo "::error::Make this repository private first: backups contain customer data."; exit 1; }
+          [ -n "$DB_URL" ] || { echo "::error::Add the SUPABASE_DB_URL secret."; exit 1; }
+          [ "${#PASSPHRASE}" -ge 24 ] || { echo "::error::BACKUP_PASSPHRASE must be at least 24 characters."; exit 1; }
+      - name: Dump and encrypt
+        run: |
+          set -euo pipefail
+          docker run --rm -e DB_URL postgres:17 sh -c 'pg_dump "$DB_URL" -Fc --no-owner -n public -n app_private' > backup.dump
+          docker run --rm -i postgres:17 pg_restore -l < backup.dump | grep -q 'TABLE DATA public orders'
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 backup.dump
+          rm backup.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-${{ github.run_id }}
+          path: backup.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+import { timedFetch, withLogging } from '../../server/http.js';
 import { deliverPartnerNotifications } from '../../server/partnerNotifications.js';
 import { deliverClosingAlerts } from './closing-alerts.js';
 import { deliverOpeningAlerts } from './opening-alerts.js';
@@ -22,12 +23,12 @@ const SB_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_K
 const STALE_MIN = 30;   // stop re-ringing an order nobody touched after this long
 const MIN_AGE_SEC = 15; // don't double-ring the instant push
 
-const sb = (path, init = {}) => fetch(`${SB_URL}/rest/v1/${path}`, {
+const sb = (path, init = {}) => timedFetch(`${SB_URL}/rest/v1/${path}`, {
   ...init,
   headers: { ...backendHeaders(), ...(init.headers || {}) },
 });
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!cronAuthorized(req)) return res.status(401).json({ error: 'unauthorized' });
   if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'missing Supabase env' });
   // Existing minute scheduler also drives durable opening events, even with no pending orders.
@@ -69,3 +70,5 @@ export default async function handler(req, res) {
 
   return res.status(Math.max(opening.status,closing.status,inbox.status)).json({ opening, closing, inbox, date: istDate, unacknowledged: orders.length, rung: due.length, results });
 }
+
+export default withLogging('cron/pending-alerts', handler);

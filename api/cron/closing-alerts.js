@@ -1,3 +1,4 @@
+import { withLogging } from '../../server/http.js';
 import { sendDevicePush } from '../../server/devicePush.js';
 import webpush from 'web-push';
 import { backendHeaders, cronAuthorized, SB_URL } from '../../server/auth.js';
@@ -18,4 +19,6 @@ export async function deliverClosingAlerts() {
   return {status:failed?503:200,sent,failed};
  }catch(e){console.warn('Closing delivery failed',e.code||e.name);return {status:503,error:'Closing notification delivery will retry on the next scheduled run'};}
 }
-export default async function handler(req,res){if(!cronAuthorized(req))return res.status(401).json({error:'unauthorized'});const r=await deliverClosingAlerts();return res.status(r.status).json(r);}
+async function handler(req,res){if(!cronAuthorized(req))return res.status(401).json({error:'unauthorized'});const r=await deliverClosingAlerts();return res.status(r.status).json(r);}
+
+export default withLogging('cron/closing-alerts', handler);

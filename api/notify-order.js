@@ -1,3 +1,4 @@
+import { timedFetch, withLogging } from '../server/http.js';
 import { sendDevicePush } from '../server/devicePush.js';
 import { backendHeaders, dbHeaders } from '../server/auth.js';
 // Instant "new customer order" push. Called by the customer's browser the moment
@@ -14,7 +15,7 @@ import webpush from 'web-push';
 const SB_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
 const SB_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
-const sb = (path, init = {}) => fetch(`${SB_URL}/rest/v1/${path}`, {
+const sb = (path, init = {}) => timedFetch(`${SB_URL}/rest/v1/${path}`, {
   ...init,
   headers: { ...backendHeaders(), ...(init.headers || {}) },
 });
@@ -48,7 +49,7 @@ export async function sendOrderPush(cartId, order, itemCount) {
   return { subscriptions: (subs || []).length, sent, failed };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'missing Supabase env' });
   if ((!process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY) && !process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
     process.env.VAPID_PRIVATE_KEY,
   );
 
-  const claimed = await fetch(`${SB_URL}/rest/v1/rpc/app_claim_notification`, {
+  const claimed = await timedFetch(`${SB_URL}/rest/v1/rpc/app_claim_notification`, {
     method: 'POST',
     headers: dbHeaders({ 'x-customer-key': req.headers['x-customer-key'] || '', 'x-app-session': req.headers['x-app-session'] || '' }),
     body: JSON.stringify({ p_order: orderId }),
@@ -76,3 +77,5 @@ export default async function handler(req, res) {
   const result = await sendOrderPush(cartId, order, Number(itemCount ?? 0));
   return res.status(200).json({ ok: true, orderId: order.id, ...result });
 }
+
+export default withLogging('notify-order', handler);

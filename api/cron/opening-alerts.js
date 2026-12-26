@@ -1,3 +1,4 @@
+import { withLogging } from '../../server/http.js';
 import { sendDevicePush } from '../../server/devicePush.js';
 import webpush from 'web-push';
 import { backendHeaders, cronAuthorized, SB_URL } from '../../server/auth.js';
@@ -35,8 +36,10 @@ export async function deliverOpeningAlerts() {
   }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!cronAuthorized(req)) return res.status(401).json({ error: 'unauthorized' });
   const result = await deliverOpeningAlerts();
   return res.status(result.status).json(result);
 }
+
+export default withLogging('cron/opening-alerts', handler);

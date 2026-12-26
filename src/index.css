@@ -14,6 +14,15 @@ body {
 .app-spinner { width: 24px; height: 24px; border: 2px solid #dce3e9; border-top-color: #243d51; border-radius: 50%; animation: app-spin .7s linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .app-spinner { animation-duration: 2s; } }
+.app-skeleton { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+.app-skeleton span { display: block; border-radius: 12px; background: #dce3e9; animation: app-pulse 1.2s ease-in-out infinite alternate; }
+.skeleton-head { height: 96px; }
+.skeleton-row { height: 72px; }
+@keyframes app-pulse { from { opacity: 1; } to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .app-skeleton span { animation: none; } }
+.app-crash { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: #202c3b; font-family: system-ui, sans-serif; }
+.app-crash h1 { font-size: 20px; }
+.app-crash button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 10px; background: #183c5b; color: #fff; font-size: 16px; font-weight: 600; }
 
 
 /* Partner workspace: restrained, compact, and readable on small Android screens. */

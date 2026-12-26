@@ -1,3 +1,4 @@
+import { createCircuit, createLimiter, log, timedFetch, withLogging } from '../server/http.js';
 import { identity } from '../server/auth.js';
 // Vercel serverless function: extract a QSR menu from a photo using
 // Google Gemini 2.5 Flash (free tier). The API key stays server-side
@@ -8,6 +9,9 @@ import { identity } from '../server/auth.js';
 
 const MODEL = 'gemini-2.5-flash';
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+
+const gemini = createCircuit();
+const allowed = createLimiter({ max: 20, windowMs: 10 * 60000 });
 
 const PROMPT = `This is a photo of an Indian street-food / QSR menu. It could be ANY cuisine —
 momos, dosa, chaat, rolls, chinese, south-indian, etc. Do NOT assume it is momos.
@@ -62,7 +66,7 @@ Rules:
 - "addons" = extras / add-ons (chutney, mayo, cheese, extra). price 0 if free.
 Return valid JSON only — no markdown, no commentary.`;
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const user = await identity(req);
   if (!user || !['owner', 'admin'].includes(user.role)) return res.status(403).json({ error: 'Sign in as an owner or admin' });
@@ -75,10 +79,13 @@ export default async function handler(req, res) {
     .filter(Boolean).slice(0, 6);
   if (!imgs.length) return res.status(400).json({ error: 'No image provided' });
 
+  if (gemini.isOpen()) return res.status(503).json({ error: 'Menu reading is busy right now. Try again in a minute.' });
+  if (!allowed(`${user.role}:${user.cartId || ''}`)) return res.status(429).json({ error: 'Too many menu scans. Try again in a few minutes.' });
+
   try {
-    const r = await fetch(`${ENDPOINT}?key=${key}`, {
+    const r = await timedFetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         contents: [{
           parts: [
@@ -88,10 +95,12 @@ export default async function handler(req, res) {
         }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0 },
       }),
-    });
+    }, 60000);
 
     const data = await r.json();
-    if (!r.ok) {
+    if (r.ok) gemini.success();
+    else {
+      if (r.status === 429 || r.status >= 500) gemini.failure();
       const msg = data?.error?.message || `Gemini error ${r.status}`;
       return res.status(502).json({ error: msg });
     }
@@ -138,7 +147,11 @@ export default async function handler(req, res) {
       addons: Array.isArray(parsed.addons) ? parsed.addons : [],
     });
   } catch (err) {
-    console.error('extract-menu error', err);
-    return res.status(502).json({ error: err.message || 'Menu extraction failed' });
+    const timeout = err?.name === 'TimeoutError';
+    if (timeout || err instanceof TypeError) gemini.failure();
+    log('error', 'extract-menu.failed', { error: err.name, message: err.message });
+    return res.status(timeout ? 504 : 502).json({ error: timeout ? 'Reading the menu took too long. Try a clearer or smaller photo.' : 'Could not read this menu. Try a clearer photo.' });
   }
 }
+
+export default withLogging('extract-menu', handler);
